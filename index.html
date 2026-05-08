@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portfolio</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #f5f3ef; cursor: none; }
+
+  #cursor {
+    position: fixed; width: 12px; height: 12px;
+    background: #1a1a1a; border-radius: 50%;
+    pointer-events: none; z-index: 9999;
+    transform: translate(-50%, -50%);
+    transition: width 0.2s, height 0.2s;
+    mix-blend-mode: difference;
+  }
+  #cursor-ring {
+    position: fixed; width: 40px; height: 40px;
+    border: 1px solid rgba(26,26,26,0.4); border-radius: 50%;
+    pointer-events: none; z-index: 9998;
+    transform: translate(-50%, -50%);
+    transition: width 0.3s, height 0.3s, border-color 0.3s;
+  }
+  #cursor-crosshair {
+    position: fixed; pointer-events: none; z-index: 9997;
+    transform: translate(-50%, -50%); opacity: 0.15;
+  }
+  #cursor-crosshair::before, #cursor-crosshair::after {
+    content: ''; position: absolute; background: #1a1a1a;
+  }
+  #cursor-crosshair::before { width: 1px; height: 20px; left: 0; top: -10px; }
+  #cursor-crosshair::after { width: 20px; height: 1px; left: -10px; top: 0; }
+
+  #hint {
+    position: fixed; bottom: 80px; left: 50%;
+    transform: translateX(-50%);
+    font-family: 'Courier New', monospace; font-size: 10px;
+    letter-spacing: 0.2em; color: #999; z-index: 100;
+    pointer-events: none; text-transform: uppercase;
+    transition: opacity 1s ease;
+  }
+
+  #canvas {
+    position: absolute; width: 5000px; height: 4000px;
+    top: -1400px; left: -2000px;
+    user-select: none;
+  }
+
+  .dot-grid {
+    position: absolute; top: 0; left: 0;
+    width: 100%; height: 100%; pointer-events: none; opacity: 0.35;
+    background-image: radial-gradient(circle, #ccc 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  .line-decoration { position: absolute; background: rgba(0,0,0,0.07); pointer-events: none; }
+
+  .circle-decoration {
+    border-radius: 50%; border: 1px solid rgba(0,0,0,0.08);
+    position: absolute; pointer-events: none;
+    animation: pulse 6s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 0.3; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(1.04); }
+  }
+
+  .item { position: absolute; cursor: none; transition: filter 0.4s ease; }
+  .item:hover { filter: brightness(0.88); }
+
+  .img-frame { overflow: hidden; background: #e8e5df; border: 1px solid rgba(0,0,0,0.06); }
+  .img-inner {
+    width: 100%; height: 100%; background-size: cover; background-position: center;
+    transition: transform 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+  .item:hover .img-inner { transform: scale(1.04); }
+
+  .label {
+    font-family: 'Courier New', monospace; font-size: 9px;
+    letter-spacing: 0.25em; color: #aaa; text-transform: uppercase;
+    margin-top: 10px; text-align: center;
+  }
+
+  .section-tag {
+    font-family: 'Courier New', monospace; font-size: 8px;
+    letter-spacing: 0.35em; color: #ccc; text-transform: uppercase;
+    margin-bottom: 14px; display: block;
+  }
+
+  .section-title {
+    font-family: Georgia, serif; font-weight: 300; color: #1a1a1a;
+    letter-spacing: -0.03em; line-height: 0.9;
+  }
+
+  .tag {
+    display: inline-block; font-family: 'Courier New', monospace;
+    font-size: 8px; letter-spacing: 0.2em; text-transform: uppercase;
+    border: 1px solid rgba(0,0,0,0.13); padding: 4px 10px; color: #999; margin: 3px;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0px) rotate(var(--r,0deg)); }
+    50%       { transform: translateY(-10px) rotate(var(--r,0deg)); }
+  }
+  @keyframes floatSlow {
+    0%, 100% { transform: translateY(0px) rotate(var(--r,0deg)); }
+    50%       { transform: translateY(-18px) rotate(var(--r,0deg)); }
+  }
+  .float-anim { animation: float 4s ease-in-out infinite; }
+  .float-slow { animation: floatSlow 7s ease-in-out infinite; }
+
+  /* ═══════════════════════════════
+     PORTAL — immagine-cartello
+  ═══════════════════════════════ */
+  .portal {
+    position: absolute;
+    cursor: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+  }
+
+  .portal-img {
+    width: 260px;
+    height: 340px;
+    overflow: hidden;
+    background: #e2dfd8;
+    border: 1px solid rgba(0,0,0,0.07);
+    position: relative;
+    transition: transform 0.5s cubic-bezier(0.25,0.46,0.45,0.94),
+                box-shadow 0.5s ease,
+                border-color 0.4s ease;
+  }
+  .portal:hover .portal-img {
+    transform: scale(1.03) translateY(-4px);
+    border-color: rgba(0,0,0,0.18);
+    box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+  }
+
+  /* l'immagine vera dentro il portal — sostituisci background-color con background-image: url('tua.jpg') */
+  .portal-img-inner {
+    width: 100%; height: 100%;
+    background-size: cover; background-position: center;
+    transition: transform 0.6s cubic-bezier(0.25,0.46,0.45,0.94);
+  }
+  .portal:hover .portal-img-inner { transform: scale(1.06); }
+
+  /* overlay testo sopra l'immagine */
+  .portal-overlay {
+    position: absolute; bottom: 0; left: 0; right: 0;
+    padding: 20px 18px 18px;
+    background: linear-gradient(transparent, rgba(245,243,239,0.92) 60%);
+    display: flex; flex-direction: column; gap: 4px;
+    opacity: 0;
+    transition: opacity 0.4s ease;
+  }
+  .portal:hover .portal-overlay { opacity: 1; }
+
+  .portal-overlay-label {
+    font-family: 'Courier New', monospace; font-size: 7px;
+    letter-spacing: 0.3em; color: #999; text-transform: uppercase;
+  }
+  .portal-overlay-title {
+    font-family: Georgia, serif; font-size: 18px; font-weight: 300;
+    color: #1a1a1a; letter-spacing: -0.01em;
+  }
+  .portal-overlay-cta {
+    font-family: 'Courier New', monospace; font-size: 8px;
+    letter-spacing: 0.2em; color: #aaa; text-transform: uppercase;
+    margin-top: 6px;
+  }
+
+  /* etichetta sotto il portal */
+  .portal-label {
+    font-family: 'Courier New', monospace; font-size: 8px;
+    letter-spacing: 0.25em; color: #bbb; text-transform: uppercase;
+    margin-top: 12px; text-align: center;
+    transition: color 0.3s;
+  }
+  .portal:hover .portal-label { color: #888; }
+
+  /* freccia sotto label */
+  .portal-arrow {
+    margin-top: 8px;
+    transition: transform 0.3s ease, opacity 0.3s;
+    opacity: 0.3;
+  }
+  .portal:hover .portal-arrow { opacity: 0.8; }
+
+  /* animazione galleggio portal */
+  @keyframes floatPortal {
+    0%, 100% { transform: translateY(0px) rotate(var(--pr, 0deg)); }
+    50%       { transform: translateY(-14px) rotate(var(--pr, 0deg)); }
+  }
+  .portal { animation: floatPortal 5s ease-in-out infinite; }
+  .portal:nth-child(2) { animation-delay: -1.5s; }
+  .portal:nth-child(3) { animation-delay: -3s; }
+
+  /* ── NAV ARROWS ── */
+  #nav-arrows {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 200;
+  }
+  .nav-arrow {
+    position: absolute; pointer-events: all; cursor: none;
+    display: flex; align-items: center; gap: 10px;
+    opacity: 0; transition: opacity 0.6s ease;
+  }
+  .nav-arrow.visible { opacity: 1; }
+  .nav-arrow .arrow-label {
+    font-family: 'Courier New', monospace; font-size: 8px;
+    letter-spacing: 0.25em; color: #888; text-transform: uppercase;
+    white-space: nowrap;
+  }
+  #arrow-pm  { right: 36px; top: 50%; transform: translateY(-50%); flex-direction: row; }
+  #arrow-dj  { left: 36px;  top: 50%; transform: translateY(-50%); flex-direction: row-reverse; }
+  #arrow-chi { bottom: 36px; left: 50%; transform: translateX(-50%); flex-direction: column; }
+
+  @keyframes bounceRight { 0%,100%{transform:translateX(0)} 50%{transform:translateX(8px)} }
+  @keyframes bounceLeft  { 0%,100%{transform:translateX(0)} 50%{transform:translateX(-8px)} }
+  @keyframes bounceDown  { 0%,100%{transform:translateY(0)} 50%{transform:translateY(8px)} }
+
+  #arrow-pm  .arr-svg { animation: bounceRight 1.8s ease-in-out infinite; }
+  #arrow-dj  .arr-svg { animation: bounceLeft  1.8s ease-in-out infinite; }
+  #arrow-chi .arr-svg { animation: bounceDown  1.8s ease-in-out infinite; }
+
+  /* ── MINIMAP ── */
+  #minimap {
+    position: fixed; bottom: 28px; right: 28px;
+    width: 84px; height: 64px; z-index: 300; pointer-events: none;
+    opacity: 0; transition: opacity 0.6s;
+  }
+  #minimap.visible { opacity: 1; }
+
+  /* ── OVERLAY INTRO ── */
+  #overlay {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(245,243,239,0.97); z-index: 1000;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column; gap: 24px;
+    transition: opacity 0.6s ease;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  #overlay h1 {
+    font-family: Georgia, serif; font-size: 52px; font-weight: 300;
+    color: #1a1a1a; letter-spacing: -0.02em;
+  }
+  #overlay p {
+    font-family: 'Courier New', monospace; font-size: 10px;
+    letter-spacing: 0.3em; color: #aaa; text-transform: uppercase;
+  }
+  #enter-btn {
+    font-family: 'Courier New', monospace; font-size: 9px;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    border: 1px solid #1a1a1a; background: transparent;
+    padding: 14px 36px; cursor: none; color: #1a1a1a;
+    transition: background 0.3s, color 0.3s; margin-top: 20px;
+  }
+  #enter-btn:hover { background: #1a1a1a; color: #f5f3ef; }
+
+  /* ── MODAL ── */
+  #modal {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(245,243,239,0.95); z-index: 500;
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; pointer-events: none; transition: opacity 0.4s ease;
+  }
+  #modal.active { opacity: 1; pointer-events: all; }
+  #modal-close {
+    margin-top: 32px; font-family: 'Courier New', monospace; font-size: 9px;
+    letter-spacing: 0.3em; text-transform: uppercase;
+    border: 1px solid rgba(0,0,0,0.2); background: transparent;
+    padding: 10px 24px; cursor: none; color: #888; transition: all 0.2s;
+  }
+  #modal-close:hover { border-color: #1a1a1a; color: #1a1a1a; }
+</style>
+</head>
+<body>
+
+<!-- OVERLAY INTRO -->
+<div id="overlay">
+  <p style="font-family:'Courier New',monospace;font-size:9px;letter-spacing:0.4em;color:#ccc;text-transform:uppercase;">Portfolio — 2025</p>
+  <h1>Il tuo nome</h1>
+  <p>Designer · DJ · Milano</p>
+  <button id="enter-btn">Entra →</button>
+</div>
+
+<!-- CURSORE -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div id="cursor-crosshair"></div>
+<div id="hint">Trascina per esplorare</div>
+
+<!-- FRECCE NAVIGAZIONE -->
+<div id="nav-arrows">
+  <div class="nav-arrow" id="arrow-pm">
+    <span class="arrow-label">Project Management</span>
+    <svg class="arr-svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
+      <path d="M6 20 Q20 6 34 20 Q20 34 6 20Z" fill="none" stroke="#1a1a1a" stroke-width="0.8" opacity="0.2"/>
+      <line x1="10" y1="20" x2="32" y2="20" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round"/>
+      <polyline points="25,13 33,20 25,27" fill="none" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="nav-arrow" id="arrow-dj">
+    <span class="arrow-label">DJ</span>
+    <svg class="arr-svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
+      <path d="M34 20 Q20 6 6 20 Q20 34 34 20Z" fill="none" stroke="#1a1a1a" stroke-width="0.8" opacity="0.2"/>
+      <line x1="30" y1="20" x2="8" y2="20" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round"/>
+      <polyline points="15,13 7,20 15,27" fill="none" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="nav-arrow" id="arrow-chi">
+    <svg class="arr-svg" width="40" height="40" viewBox="0 0 40 40" fill="none">
+      <path d="M20 6 Q6 20 20 34 Q34 20 20 6Z" fill="none" stroke="#1a1a1a" stroke-width="0.8" opacity="0.2"/>
+      <line x1="20" y1="10" x2="20" y2="32" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round"/>
+      <polyline points="13,25 20,33 27,25" fill="none" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <span class="arrow-label">Chi sono</span>
+  </div>
+</div>
+
+<!-- MINIMAP -->
+<div id="minimap">
+  <svg viewBox="0 0 84 64" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="64" rx="4" fill="rgba(0,0,0,0.04)" stroke="rgba(0,0,0,0.1)" stroke-width="0.5"/>
+    <circle cx="42" cy="28" r="3" fill="rgba(0,0,0,0.2)"/>
+    <circle cx="70" cy="28" r="2" fill="rgba(0,0,0,0.1)"/>
+    <circle cx="14" cy="28" r="2" fill="rgba(0,0,0,0.1)"/>
+    <circle cx="42" cy="52" r="2" fill="rgba(0,0,0,0.1)"/>
+    <line x1="42" y1="28" x2="70" y2="28" stroke="rgba(0,0,0,0.1)" stroke-width="0.5" stroke-dasharray="2,2"/>
+    <line x1="42" y1="28" x2="14" y2="28" stroke="rgba(0,0,0,0.1)" stroke-width="0.5" stroke-dasharray="2,2"/>
+    <line x1="42" y1="28" x2="42" y2="52" stroke="rgba(0,0,0,0.1)" stroke-width="0.5" stroke-dasharray="2,2"/>
+    <circle id="mm-dot" cx="42" cy="28" r="4" fill="none" stroke="#1a1a1a" stroke-width="0.8" opacity="0.5"/>
+  </svg>
+</div>
+
+<!-- CANVAS INFINITO -->
+<div id="canvas">
+  <div class="dot-grid"></div>
+
+  <!-- linee connettori -->
+  <div class="line-decoration" style="width:1300px;height:1px;top:1400px;left:800px;"></div>
+  <div class="line-decoration" style="width:1px;height:1400px;top:1400px;left:2000px;"></div>
+
+  <!-- cerchi decorativi -->
+  <div class="circle-decoration" style="width:420px;height:420px;top:1190px;left:1790px;animation-delay:-1s;"></div>
+  <div class="circle-decoration" style="width:200px;height:200px;top:900px;left:900px;animation-delay:-3s;"></div>
+  <div class="circle-decoration" style="width:320px;height:320px;top:850px;left:3300px;animation-delay:-5s;"></div>
+  <div class="circle-decoration" style="width:260px;height:260px;top:2500px;left:1870px;animation-delay:-2s;"></div>
+
+  <!-- sfondo -->
+  <div style="position:absolute;top:1050px;left:1450px;font-family:Georgia,serif;font-size:320px;font-weight:300;color:#1a1a1a;opacity:0.02;letter-spacing:-0.04em;pointer-events:none;">∞</div>
+
+  <!-- ══════════════════════════════════
+       HOME — Centro (scroll 2000, 1400)
+  ══════════════════════════════════ -->
+  <div class="item" style="top:1290px;left:1820px;">
+    <span class="section-tag">— Portfolio · 2025</span>
+    <div class="section-title" style="font-size:80px;">Il tuo<br>nome</div>
+    <div style="font-family:'Courier New',monospace;font-size:9px;letter-spacing:0.3em;color:#ccc;text-transform:uppercase;margin-top:22px;">Milano, Italia</div>
+    <div style="margin-top:18px;">
+      <span class="tag">Design</span>
+      <span class="tag">DJ</span>
+      <span class="tag">PM</span>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       PORTALE PM — a metà strada verso destra (scroll ~2750)
+       Posizione canvas: left=2600, top=1230
+  ══════════════════════════════════════════════════════ -->
+  <div class="portal" style="top:1220px;left:2600px;--pr:-1.5deg;" data-target="pm">
+    <div class="portal-img">
+      <!--
+        COME INSERIRE LA TUA IMMAGINE:
+        Sostituisci background-color:#d4d0c9 con:
+        background-image: url('pm.jpg');
+        e metti pm.jpg nella stessa cartella di questo file HTML
+      -->
+      <div class="portal-img-inner" style="background-color:#d4d0c9;"></div>
+      <div class="portal-overlay">
+        <span class="portal-overlay-label">Sezione</span>
+        <span class="portal-overlay-title">Project Management</span>
+        <span class="portal-overlay-cta">Vai alla sezione →</span>
+      </div>
+    </div>
+    <div class="portal-label">Project Management</div>
+    <svg class="portal-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <line x1="3" y1="8" x2="13" y2="8" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round"/>
+      <polyline points="9,4 13,8 9,12" fill="none" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       PORTALE DJ — a metà strada verso sinistra (scroll ~1350)
+       Posizione canvas: left=1100, top=1250
+  ══════════════════════════════════════════════════════ -->
+  <div class="portal" style="top:1250px;left:1100px;--pr:1deg;animation-delay:-2s;" data-target="dj">
+    <div class="portal-img">
+      <div class="portal-img-inner" style="background-color:#cac6be;"></div>
+      <div class="portal-overlay">
+        <span class="portal-overlay-label">Sezione</span>
+        <span class="portal-overlay-title">DJ</span>
+        <span class="portal-overlay-cta">Vai alla sezione →</span>
+      </div>
+    </div>
+    <div class="portal-label">DJ</div>
+    <svg class="portal-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <line x1="13" y1="8" x2="3" y2="8" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round"/>
+      <polyline points="7,4 3,8 7,12" fill="none" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- ══════════════════════════════════════════════════════
+       PORTALE CHI SONO — a metà strada verso il basso (scroll ~2100)
+       Posizione canvas: left=1830, top=2100
+  ══════════════════════════════════════════════════════ -->
+  <div class="portal" style="top:2050px;left:1830px;--pr:-0.5deg;animation-delay:-4s;" data-target="chi">
+    <div class="portal-img">
+      <div class="portal-img-inner" style="background-color:#d8d4cc;"></div>
+      <div class="portal-overlay">
+        <span class="portal-overlay-label">Sezione</span>
+        <span class="portal-overlay-title">Chi sono</span>
+        <span class="portal-overlay-cta">Vai alla sezione →</span>
+      </div>
+    </div>
+    <div class="portal-label">Chi sono</div>
+    <svg class="portal-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <line x1="8" y1="3" x2="8" y2="13" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round"/>
+      <polyline points="4,9 8,13 12,9" fill="none" stroke="#1a1a1a" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PROJECT MANAGEMENT — Destra (scroll 3500,1400)
+  ══════════════════════════════════════════ -->
+  <div class="item" style="top:1150px;left:3200px;">
+    <span class="section-tag">— Project Management</span>
+    <div class="section-title" style="font-size:58px;line-height:1.05;">Project<br>Management</div>
+    <div style="font-family:'Courier New',monospace;font-size:9px;letter-spacing:0.2em;color:#bbb;text-transform:uppercase;margin-top:18px;line-height:2.4;">PMP · Agile · Scrum · Waterfall</div>
+    <div style="margin-top:24px;">
+      <span class="tag">Pianificazione</span>
+      <span class="tag">Team Lead</span>
+      <span class="tag">Risk</span>
+    </div>
+  </div>
+
+  <div class="item float-slow" style="top:900px;left:3780px;--r:-1.5deg;" data-title="Progetto PM 01" data-desc="Gestione cantiere · 2024">
+    <div class="img-frame" style="width:280px;height:190px;">
+      <div class="img-inner" style="background-color:#ddd9d2;"></div>
+    </div>
+    <div class="label">01 — Pianificazione</div>
+  </div>
+  <div class="item float-anim" style="top:1400px;left:3700px;--r:2deg;animation-delay:-1.5s;" data-title="Progetto PM 02" data-desc="Coordinamento team · 2024">
+    <div class="img-frame" style="width:220px;height:300px;">
+      <div class="img-inner" style="background-color:#e5e1da;"></div>
+    </div>
+    <div class="label">02 — Team</div>
+  </div>
+  <div class="item float-slow" style="top:1750px;left:3350px;--r:-0.5deg;animation-delay:-3s;" data-title="Progetto PM 03" data-desc="Delivery · 2023">
+    <div class="img-frame" style="width:340px;height:210px;">
+      <div class="img-inner" style="background-color:#ede9e2;"></div>
+    </div>
+    <div class="label">03 — Delivery</div>
+  </div>
+
+  <!-- ══════════════════════════════════
+       DJ — Sinistra (scroll 700, 1400)
+  ══════════════════════════════════ -->
+  <div class="item" style="top:1150px;left:400px;">
+    <span class="section-tag">— DJ</span>
+    <div class="section-title" style="font-size:88px;">DJ</div>
+    <div style="font-family:'Courier New',monospace;font-size:9px;letter-spacing:0.2em;color:#bbb;text-transform:uppercase;margin-top:18px;line-height:2.4;">Electronic · Techno · House</div>
+    <div style="margin-top:24px;">
+      <span class="tag">Live Set</span>
+      <span class="tag">Mix</span>
+      <span class="tag">Produzione</span>
+    </div>
+    <div style="margin-top:28px;font-family:Georgia,serif;font-size:14px;font-weight:300;color:#aaa;line-height:2;">↗ SoundCloud<br>↗ Mixcloud</div>
+  </div>
+
+  <div class="item float-anim" style="top:870px;left:950px;--r:2.5deg;" data-title="Set DJ 01" data-desc="Live @ Club Milano · 2024">
+    <div class="img-frame" style="width:260px;height:180px;">
+      <div class="img-inner" style="background-color:#d8d4cd;"></div>
+    </div>
+    <div class="label">01 — Live Set</div>
+  </div>
+  <div class="item float-slow" style="top:1330px;left:1020px;--r:-2deg;animation-delay:-2s;" data-title="Set DJ 02" data-desc="Studio mix · 2024">
+    <div class="img-frame" style="width:200px;height:270px;">
+      <div class="img-inner" style="background-color:#e0dcd5;"></div>
+    </div>
+    <div class="label">02 — Studio</div>
+  </div>
+  <div class="item float-anim" style="top:1760px;left:680px;--r:1deg;animation-delay:-4s;" data-title="Set DJ 03" data-desc="Produzione · 2023">
+    <div class="img-frame" style="width:300px;height:200px;">
+      <div class="img-inner" style="background-color:#e9e5de;"></div>
+    </div>
+    <div class="label">03 — Produzione</div>
+  </div>
+
+  <!-- ══════════════════════════════════
+       CHI SONO — Basso (scroll 2000, 2800)
+  ══════════════════════════════════ -->
+  <div class="item" style="top:2650px;left:1680px;">
+    <span class="section-tag">— Chi sono</span>
+    <div class="section-title" style="font-size:64px;">Chi<br>sono</div>
+    <div style="font-family:Georgia,serif;font-size:18px;font-weight:300;color:#555;line-height:1.9;max-width:400px;margin-top:22px;">
+      Designer, project manager<br>e DJ con un'ossessione<br>per i dettagli.
+    </div>
+    <div style="margin-top:28px;font-family:'Courier New',monospace;font-size:9px;letter-spacing:0.2em;color:#aaa;text-transform:uppercase;line-height:2.6;">
+      Milano, Italia<br>Disponibile · info@tuo.it
+    </div>
+  </div>
+  <div class="item float-slow" style="top:2500px;left:2220px;--r:-1deg;" data-title="Chi sono" data-desc="">
+    <div class="img-frame" style="width:260px;height:340px;">
+      <div class="img-inner" style="background-color:#ddd9d2;"></div>
+    </div>
+    <div class="label">Foto profilo</div>
+  </div>
+  <div class="item float-anim" style="top:2940px;left:1980px;--r:2deg;animation-delay:-1s;">
+    <div style="font-family:'Courier New',monospace;font-size:8px;letter-spacing:0.3em;color:#ccc;text-transform:uppercase;line-height:2.8;">
+      ↗ info@tuo.it<br>↗ LinkedIn<br>↗ Instagram
+    </div>
+  </div>
+
+</div><!-- fine canvas -->
+
+<!-- MODAL -->
+<div id="modal">
+  <div style="max-width:480px;text-align:center;padding:60px;">
+    <h2 id="modal-title" style="font-family:Georgia,serif;font-size:28px;font-weight:300;color:#1a1a1a;margin-bottom:14px;"></h2>
+    <p id="modal-desc" style="font-family:'Courier New',monospace;font-size:9px;letter-spacing:0.2em;color:#aaa;text-transform:uppercase;line-height:2;"></p>
+    <button id="modal-close">Chiudi ×</button>
+  </div>
+</div>
+
+<script>
+  const SECTIONS = {
+    home: { x: 2000, y: 1400 },
+    pm:   { x: 3500, y: 1400 },
+    dj:   { x:  700, y: 1400 },
+    chi:  { x: 2000, y: 2800 },
+  };
+  const NEAR = 380;
+
+  const cursor     = document.getElementById('cursor');
+  const ring       = document.getElementById('cursor-ring');
+  const crosshair  = document.getElementById('cursor-crosshair');
+  const canvas     = document.getElementById('canvas');
+  const overlay    = document.getElementById('overlay');
+  const enterBtn   = document.getElementById('enter-btn');
+  const modal      = document.getElementById('modal');
+  const modalTitle = document.getElementById('modal-title');
+  const modalDesc  = document.getElementById('modal-desc');
+  const modalClose = document.getElementById('modal-close');
+  const hint       = document.getElementById('hint');
+  const minimap    = document.getElementById('minimap');
+  const mmDot      = document.getElementById('mm-dot');
+  const arrowPm    = document.getElementById('arrow-pm');
+  const arrowDj    = document.getElementById('arrow-dj');
+  const arrowChi   = document.getElementById('arrow-chi');
+
+  let mouseX = 0, mouseY = 0, ringX = 0, ringY = 0;
+  let isDragging = false, velX = 0, velY = 0, lastX, lastY;
+  let currentScrollX = SECTIONS.home.x;
+  let currentScrollY = SECTIONS.home.y;
+  let animFrame;
+
+  hint.style.opacity = '0';
+
+  function applyScroll() {
+    canvas.style.transform = `translate(${-currentScrollX}px,${-currentScrollY}px)`;
+    updateMinimap();
+    updateArrows();
+    updatePortals();
+  }
+  applyScroll();
+
+  // cursore
+  document.addEventListener('mousemove', e => {
+    mouseX = e.clientX; mouseY = e.clientY;
+    cursor.style.left = mouseX + 'px'; cursor.style.top = mouseY + 'px';
+    crosshair.style.left = mouseX + 'px'; crosshair.style.top = mouseY + 'px';
+    if (isDragging) {
+      velX = e.clientX - lastX; velY = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      currentScrollX -= velX; currentScrollY -= velY;
+      applyScroll();
+    }
+  });
+
+  (function animRing() {
+    ringX += (mouseX - ringX) * 0.12;
+    ringY += (mouseY - ringY) * 0.12;
+    ring.style.left = ringX + 'px'; ring.style.top = ringY + 'px';
+    requestAnimationFrame(animRing);
+  })();
+
+  document.addEventListener('mousedown', e => {
+    if (e.target.closest('#nav-arrows,#modal,#overlay')) return;
+    isDragging = true; lastX = e.clientX; lastY = e.clientY;
+    cursor.style.width = '8px'; cursor.style.height = '8px';
+    ring.style.width = '60px'; ring.style.height = '60px';
+    cancelAnimationFrame(animFrame);
+  });
+
+  document.addEventListener('mouseup', () => {
+    isDragging = false;
+    cursor.style.width = '12px'; cursor.style.height = '12px';
+    ring.style.width = '40px'; ring.style.height = '40px';
+    inertia();
+  });
+
+  function inertia() {
+    if (Math.abs(velX) < 0.4 && Math.abs(velY) < 0.4) { velX = 0; velY = 0; return; }
+    velX *= 0.91; velY *= 0.91;
+    currentScrollX -= velX; currentScrollY -= velY;
+    applyScroll();
+    animFrame = requestAnimationFrame(inertia);
+  }
+
+  // navigazione smooth
+  function navigateTo(key) {
+    cancelAnimationFrame(animFrame);
+    velX = 0; velY = 0;
+    const tx = SECTIONS[key].x, ty = SECTIONS[key].y;
+    (function step() {
+      const dx = tx - currentScrollX, dy = ty - currentScrollY;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) {
+        currentScrollX = tx; currentScrollY = ty; applyScroll(); return;
+      }
+      currentScrollX += dx * 0.1;
+      currentScrollY += dy * 0.1;
+      applyScroll();
+      animFrame = requestAnimationFrame(step);
+    })();
+  }
+
+  // frecce
+  arrowPm.addEventListener('click',  () => navigateTo('pm'));
+  arrowDj.addEventListener('click',  () => navigateTo('dj'));
+  arrowChi.addEventListener('click', () => navigateTo('chi'));
+
+  [arrowPm, arrowDj, arrowChi].forEach(a => {
+    a.addEventListener('mouseenter', () => { cursor.style.width='6px'; cursor.style.height='6px'; ring.style.width='54px'; ring.style.height='54px'; ring.style.borderColor='rgba(26,26,26,0.7)'; });
+    a.addEventListener('mouseleave', () => { cursor.style.width='12px'; cursor.style.height='12px'; ring.style.width='40px'; ring.style.height='40px'; ring.style.borderColor='rgba(26,26,26,0.4)'; });
+  });
+
+  function dist(x1,y1,x2,y2) { return Math.sqrt((x1-x2)**2+(y1-y2)**2); }
+
+  function updateArrows() {
+    arrowPm.classList.toggle ('visible', dist(currentScrollX,currentScrollY,SECTIONS.pm.x, SECTIONS.pm.y)  > NEAR);
+    arrowDj.classList.toggle ('visible', dist(currentScrollX,currentScrollY,SECTIONS.dj.x, SECTIONS.dj.y)  > NEAR);
+    arrowChi.classList.toggle('visible', dist(currentScrollX,currentScrollY,SECTIONS.chi.x,SECTIONS.chi.y) > NEAR);
+  }
+
+  // portali — click naviga alla sezione target
+  // portali — posizioni canvas (center del portale, approssimativamente)
+  const PORTAL_CANVAS_POS = {
+    pm:  { x: 2730, y: 1390 },  // left:2600 + 260/2
+    dj:  { x: 1230, y: 1420 },  // left:1100 + 260/2
+    chi: { x: 1960, y: 2220 },  // left:1830 + 260/2, top:2050+340/2
+  };
+
+  document.querySelectorAll('.portal').forEach(portal => {
+    const target = portal.dataset.target;
+
+    portal.addEventListener('click', () => {
+      if (Math.abs(velX) > 2 || Math.abs(velY) > 2) return;
+      navigateTo(target);
+    });
+
+    portal.addEventListener('mouseenter', () => {
+      cursor.style.width = '6px'; cursor.style.height = '6px';
+      ring.style.width = '80px'; ring.style.height = '80px';
+      ring.style.borderColor = 'rgba(26,26,26,0.5)';
+    });
+    portal.addEventListener('mouseleave', () => {
+      cursor.style.width = '12px'; cursor.style.height = '12px';
+      ring.style.width = '40px'; ring.style.height = '40px';
+      ring.style.borderColor = 'rgba(26,26,26,0.4)';
+    });
+  });
+
+  // i portali appaiono/scompaiono in base alla distanza
+  function updatePortals() {
+    document.querySelectorAll('.portal').forEach(portal => {
+      const target = portal.dataset.target;
+      const pos = PORTAL_CANVAS_POS[target];
+      // distanza dal centro del viewport rispetto al portale sul canvas
+      const screenX = pos.x - currentScrollX + window.innerWidth / 2;
+      const screenY = pos.y - currentScrollY + window.innerHeight / 2;
+      // se è troppo vicino alla sezione di destinazione, nascondi
+      const distToSection = dist(currentScrollX, currentScrollY, SECTIONS[target].x, SECTIONS[target].y);
+      const distFromHome  = dist(currentScrollX, currentScrollY, SECTIONS.home.x, SECTIONS.home.y);
+      const visible = distToSection > 400 && distFromHome > 200;
+      portal.style.opacity = visible ? '1' : '0';
+      portal.style.pointerEvents = visible ? 'all' : 'none';
+    });
+  }
+
+  // minimap
+  function updateMinimap() {
+    const mmX = (currentScrollX / 5000) * 84;
+    const mmY = (currentScrollY / 4000) * 64;
+    mmDot.setAttribute('cx', Math.max(4, Math.min(80, mmX)));
+    mmDot.setAttribute('cy', Math.max(4, Math.min(60, mmY)));
+  }
+
+  // modal
+  document.querySelectorAll('.item[data-title]').forEach(item => {
+    item.addEventListener('click', () => {
+      if (Math.abs(velX) > 2 || Math.abs(velY) > 2) return;
+      if (!item.dataset.title) return;
+      modalTitle.textContent = item.dataset.title;
+      modalDesc.textContent  = item.dataset.desc;
+      modal.classList.add('active');
+    });
+    item.addEventListener('mouseenter', () => { cursor.style.width='6px'; cursor.style.height='6px'; ring.style.width='54px'; ring.style.height='54px'; });
+    item.addEventListener('mouseleave', () => { cursor.style.width='12px'; cursor.style.height='12px'; ring.style.width='40px'; ring.style.height='40px'; });
+  });
+
+  modalClose.addEventListener('click', () => modal.classList.remove('active'));
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('active'); });
+
+  // enter
+  enterBtn.addEventListener('click', () => {
+    overlay.classList.add('hidden');
+    minimap.classList.add('visible');
+    setTimeout(() => {
+      hint.style.opacity = '1';
+      setTimeout(() => { hint.style.opacity = '0'; }, 3500);
+    }, 700);
+    updateArrows();
+    updatePortals();
+  });
+</script>
+</body>
+</html>
